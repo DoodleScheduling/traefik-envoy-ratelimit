@@ -297,10 +297,18 @@ func resolveValue(v *requestValues, from string) (string, bool) {
 }
 
 // readCloser combines a replacement reader with the original body's Close.
+// It uses named fields with explicit methods instead of embedded interfaces:
+// Traefik runs plugins in Yaegi, which does not expose methods promoted from
+// embedded interfaces when the value is handed to compiled code as
+// io.ReadCloser, so the backend would receive an empty body.
 type readCloser struct {
-	io.Reader
-	io.Closer
+	r io.Reader
+	c io.Closer
 }
+
+func (rc readCloser) Read(p []byte) (int, error) { return rc.r.Read(p) }
+
+func (rc readCloser) Close() error { return rc.c.Close() }
 
 // parseFormBody buffers up to maxBody bytes of the request body, restores the
 // body so downstream handlers receive identical bytes, and parses form fields
